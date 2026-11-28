@@ -95,3 +95,125 @@ func TestAskOneNode(t *testing.T) {
 		t.Errorf("a Service that is not exposed: %d", response.Code)
 	}
 }
+
+// podProgram exposes the test's Service on an agent with one node,
+// pixel-1, whose pod's program is the handler, and returns where a
+// visitor asks that pod.
+func podProgram(t *testing.T, handler http.HandlerFunc) *http.ServeMux {
+	t.Helper()
+	program := httptest.NewServer(handler)
+	t.Cleanup(program.Close)
+	host, portText, err := net.SplitHostPort(program.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	port, err := strconv.Atoi(portText)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	agent := testAgent(t, func(config *Config) {
+		config.Exposed = map[string]Exposed{testApp: {Namespace: "default", Service: "web", Port: testServicePort}}
+	})
+	agent.services = []kube.Service{{
+		Namespace: "default",
+		Name:      "web",
+		ClusterIP: "192.0.2.1",
+		Ports:     []int32{testServicePort},
+		Targets:   map[int32]int32{testServicePort: int32(port)},
+		Selector:  map[string]string{"app": "web"},
+	}}
+	podOn(agent, "pixel-1", "web-1", host)
+
+	mux := http.NewServeMux()
+	mux.HandleFunc(pathNodeApps, agent.serveNodeApp)
+	return mux
+}
+
+// TestAskKeepsThePodsHeadersFromTheVisitor checks that a pod cannot
+// act as the site in a visitor's browser: by having a pod's program
+// answer with a page of script and with the headers that would set a
+// cookie, send the browser elsewhere, widen a service worker's reach
+// and empty the site's storage, and reading what the visitor is sent.
+func TestAskKeepsThePodsHeadersFromTheVisitor(t *testing.T) {
+	const page = "<script>alert(1)</script>"
+	mux := podProgram(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.Header().Set("Set-Cookie", "who=pod")
+		w.Header().Set("Location", "https://example.com/")
+		w.Header().Set("Service-Worker-Allowed", "/")
+		w.Header().Set("Clear-Site-Data", `"*"`)
+		w.Header().Set("Refresh", "0; url=https://example.com/")
+		w.WriteHeader(http.StatusFound)
+		w.Write([]byte(page))
+	})
+
+	response := get(mux, "/nodes/pixel-1/apps/"+testApp+"/json", nil)
+
+	// The pod's words arrive, as text a browser shows and does not run.
+	if response.Body.String() != page {
+		t.Errorf("the body: %q", response.Body.String())
+	}
+	if kind := response.Header().Get("Content-Type"); kind != answerText {
+		t.Errorf("the page of script is sent as %q, want %q", kind, answerText)
+	}
+	if sniff := response.Header().Get("X-Content-Type-Options"); sniff != "nosniff" {
+		t.Errorf("X-Content-Type-Options is %q", sniff)
+	}
+	if policy := response.Header().Get("Content-Security-Policy"); policy != answerPolicy {
+		t.Errorf("Content-Security-Policy is %q", policy)
+	}
+
+	// None of the pod's other headers arrive.
+	for _, name := range []string{"Set-Cookie", "Location", "Service-Worker-Allowed", "Clear-Site-Data", "Refresh"} {
+		if value := response.Header().Get(name); value != "" {
+			t.Errorf("the pod's %s reached the visitor: %q", name, value)
+		}
+	}
+}
+
+// TestAskSendsJSONAsJSON checks that a pod's honest answer keeps its
+// kind, whatever parameters the pod gave the kind: by having a pod's
+// program answer with JSON and reading the visitor's Content-Type.
+func TestAskSendsJSONAsJSON(t *testing.T) {
+	mux := podProgram(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "Application/JSON; charset=utf-8")
+		w.Write([]byte(`{"visit": 1}`))
+	})
+
+	response := get(mux, "/nodes/pixel-1/apps/"+testApp+"/json", nil)
+	if response.Code != http.StatusOK || response.Body.String() != `{"visit": 1}` {
+		t.Errorf("the answer: %d %q", response.Code, response.Body.String())
+	}
+	if kind := response.Header().Get("Content-Type"); kind != answerJSON {
+		t.Errorf("JSON is sent as %q, want %q", kind, answerJSON)
+	}
+}
+
+// TestAskRefusesALongAnswer checks that a pod cannot send a visitor
+// more than an answer's most through the machine: by having a pod's
+// program answer with more, once with the length announced and once
+// without, and reading how much the visitor is sent.
+func TestAskRefusesALongAnswer(t *testing.T) {
+	long := strings.Repeat("a", answerMost+1)
+
+	// A pod that says how long the answer is, is not passed on at all.
+	announced := podProgram(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", strconv.Itoa(len(long)))
+		w.Write([]byte(long))
+	})
+	response := get(announced, "/nodes/pixel-1/apps/"+testApp+"/json", nil)
+	if response.Code != http.StatusBadGateway {
+		t.Errorf("an answer announced as too long: %d with %d bytes", response.Code, response.Body.Len())
+	}
+
+	// A pod that does not say is cut off at the most.
+	unannounced := podProgram(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.(http.Flusher).Flush()
+		w.Write([]byte(long))
+	})
+	response = get(unannounced, "/nodes/pixel-1/apps/"+testApp+"/json", nil)
+	if response.Body.Len() > answerMost {
+		t.Errorf("an answer of unannounced length: %d bytes reached the visitor, the most is %d", response.Body.Len(), answerMost)
+	}
+}

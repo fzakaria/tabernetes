@@ -2,7 +2,10 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
+	"mime"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -48,6 +51,28 @@ const (
 	askTimeout     = 10 * time.Second
 	askDialTimeout = 3 * time.Second
 )
+
+// What a visitor is told an answer is. A pod is a stranger's program on
+// a stranger's device, and the answer is sent from the site's own
+// address, so the pod does not get to say: an answer that a browser
+// took for a page or a script would run as the site. JSON stays JSON
+// and anything else is plain text.
+const (
+	answerJSON = "application/json"
+	answerText = "text/plain; charset=utf-8"
+)
+
+// answerPolicy is what a browser that shows an answer as a document
+// may do with the document: nothing.
+const answerPolicy = "default-src 'none'; sandbox"
+
+// answerMost is how long an answer may be, in bytes. The picture's
+// state is the longest the site reads, at about 22 KiB.
+const answerMost = 256 << 10
+
+// errLongAnswer is why an answer that a pod announced as longer than
+// the most is not passed on.
+var errLongAnswer = errors.New("the pod's answer is too long")
 
 // errTooManyAsks is what a visitor who asks too often is told.
 const errTooManyAsks = "too many requests; the pods are on people's phones"
@@ -178,9 +203,40 @@ func (a *Agent) podAddress(exposed Exposed, node string) (string, error) {
 	return "", fmt.Errorf("node %s runs no pod of service %s/%s", node, exposed.Namespace, exposed.Service)
 }
 
+// cutAnswer is a pod's answer as far as the visitor is sent it: read
+// up to an answer's most, and closed as the whole answer is.
+type cutAnswer struct {
+	io.Reader
+	io.Closer
+}
+
+// answerHeader returns the headers a visitor is sent with a pod's
+// answer, given the headers the pod sent. The site's address is the
+// visitor's browser's reason to trust a header, and a pod is a
+// stranger: a pod's cookie, a pod's redirect or a pod's leave for a
+// service worker would each be the site's. So the visitor is sent how
+// long the answer is, whether the answer is JSON, and the agent's own
+// word that a browser is to run none of the answer.
+func answerHeader(pod http.Header) http.Header {
+	kind := answerText
+	if media, _, err := mime.ParseMediaType(pod.Get("Content-Type")); err == nil && media == answerJSON {
+		kind = answerJSON
+	}
+
+	header := http.Header{}
+	header.Set("Content-Type", kind)
+	header.Set("X-Content-Type-Options", "nosniff")
+	header.Set("Content-Security-Policy", answerPolicy)
+	if length := pod.Get("Content-Length"); length != "" {
+		header.Set("Content-Length", length)
+	}
+	return header
+}
+
 // carry sends a visitor's request for an exposed Service on to an
-// address inside the cluster, for a path there, and the answer back.
-// The ledger is told how long the two took together, and how the
+// address inside the cluster, for a path there, and the answer back:
+// the pod's status and the pod's words, under headers of the agent's
+// own. The ledger is told how long the two took together, and how the
 // visitor was answered.
 func (a *Agent) carry(w http.ResponseWriter, r *http.Request, name, address, path string) {
 	// The status the visitor is answered with: the pod's own, or bad
@@ -204,7 +260,15 @@ func (a *Agent) carry(w http.ResponseWriter, r *http.Request, name, address, pat
 			DisableKeepAlives: true,
 		},
 		ModifyResponse: func(response *http.Response) error {
+			if response.ContentLength > answerMost {
+				return errLongAnswer
+			}
 			status = response.StatusCode
+
+			// The pod's status and words go to the visitor. The pod's
+			// headers do not, and words past the most are not read.
+			response.Header = answerHeader(response.Header)
+			response.Body = cutAnswer{Reader: io.LimitReader(response.Body, answerMost), Closer: response.Body}
 			return nil
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
