@@ -32,8 +32,8 @@ phone.
 ```console
 $ kubectl get nodes -o wide
 NAME                  STATUS   VERSION        OS-IMAGE                   KERNEL-VERSION           CONTAINER-RUNTIME
-pixel-11-pro-3145     Ready    v1.37.2+k3s1   Chrome 158 on Android 17   7.3.4-unkernel (arm64)   tabc://1.0.0
-linux-chromium-ef05   Ready    v1.37.2+k3s1   Chromium 157 on Linux      7.3.4-unkernel (arm64)   tabc://1.0.0
+pixel-11-pro-3145     Ready    v1.37.2+k3s1   Chrome 158 on Android 17   7.3.8-unkernel (arm64)   tabc://1.3.0
+linux-chromium-ef05   Ready    v1.37.2+k3s1   Chromium 157 on Linux      7.3.8-unkernel (arm64)   tabc://1.3.0
 tabernetes            Ready    v1.37.2+k3s1   Ubuntu 24.04.5 LTS         6.12.115 (amd64)         containerd://2.3.7-k3s1
 ```
 
@@ -81,7 +81,7 @@ $ kubectl get pod hello -o wide
 NAME    READY   STATUS    AGE   IP             NODE
 hello   1/1     Running   6s    10.244.128.2   linux-chromium-ef05
 $ kubectl logs hello
-hello from aarch64 Linux 7.3.4+, in a browser tab
+hello from aarch64 Linux 7.3.8+, in a browser tab
 ```
 
 The guest is aarch64 on every device, so the image needs a

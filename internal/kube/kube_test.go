@@ -23,7 +23,7 @@ func TestNode(t *testing.T) {
 		KubeletPort:    10260,
 		Version:        "v1.37.2+k3s1",
 		RuntimeVersion: "tabc://1.0.0",
-		KernelVersion:  "7.3.4-unkernel",
+		KernelVersion:  "7.3.8-unkernel",
 		CPU:            resource.MustParse("1"),
 		Memory:         resource.MustParse("256Mi"),
 		Pods:           resource.MustParse("1"),

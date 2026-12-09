@@ -324,6 +324,15 @@ once at its start, and sends tabs there only if the bytes are its own
 copy's. The scripts beside the kernel stay with the agent: a worker's
 script has to come from the page's own origin.
 
+The check refuses jsDelivr while tabc's kernel is not the published
+one, and since tabc 1.2.0 it is not: tabc builds the kernel with a
+changed kwbox, for a fix unkernel has not released
+([pithings/unkernel#102](https://github.com/pithings/unkernel/issues/102)).
+The agent logs the refusal at its start and tabs get the kernel from
+the machine, 5.0 MB gzipped on a first join. The mirror takes over
+again, with nothing to change here, once tabc ships the published
+kernel.
+
 ## Seeds
 
 A cluster nobody is visiting has no nodes, and a lone visitor would

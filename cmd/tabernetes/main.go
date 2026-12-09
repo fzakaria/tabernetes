@@ -99,7 +99,7 @@ func run() error {
 		mirror        = flag.String("unkernel-mirror", "", "an address that serves unkernel's published files, with {version} where the version goes; tabs fetch the kernel from there once it is seen to be the share's")
 		nodeMemory    = flag.String("node-memory", "256Mi", "the memory one tab offers")
 		hostPathRoot  = flag.String("host-path-root", "", "the one directory a pod's hostPath volume may be under (default: none)")
-		guestKernel   = flag.String("guest-kernel", "7.3.4-unkernel", "the kernel version a node reports: the guest's")
+		guestKernel   = flag.String("guest-kernel", "7.3.8-unkernel", "the kernel version a node reports: the guest's")
 		kubeletCert   = flag.String("kubelet-cert", "/var/lib/rancher/k3s/agent/serving-kubelet.crt", "the certificate the agent answers the API server's kubelet requests with")
 		kubeletKey    = flag.String("kubelet-key", "/var/lib/rancher/k3s/agent/serving-kubelet.key", "the certificate's key")
 		kubeletCA     = flag.String("kubelet-client-ca", "/var/lib/rancher/k3s/agent/client-ca.crt", "the authority whose clients may make kubelet requests: the API server's")
