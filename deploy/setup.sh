@@ -227,6 +227,9 @@ for unit in $(systemctl list-units --plain --no-legend --all 'tabernetes-seed@*'
   number=${number%.service}
   if [ "$number" -gt "$SEEDS" ]; then
     systemctl disable --now "$unit" >/dev/null 2>&1
+    # A seed stopped before its unit took the browser's exit status for
+    # a clean stop is listed as failed until this.
+    systemctl reset-failed "$unit" >/dev/null 2>&1 || true
   fi
 done
 number=1

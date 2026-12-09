@@ -25,6 +25,9 @@ NoNewPrivileges=yes
 ExecStart=/opt/tabernetes/deploy/seed.sh %i
 Restart=always
 RestartSec=10
+# The browser answers the signal that stops it by exiting with 143,
+# which is a stopped seed and not a failed one.
+SuccessExitStatus=143
 # A seed is the least important thing on the machine: visitors' pods
 # and the control plane come first.
 MemoryMax=700M
