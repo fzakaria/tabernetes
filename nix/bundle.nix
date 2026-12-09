@@ -25,6 +25,18 @@ pkgs.runCommand "tabernetes-bundle-${tabernetes.version}" { } ''
   # Copied as files: the share's own tree is links into the store, which
   # the machine does not have.
   cp -rL ${tabcShare} $out/share
+
+  # The agent sends tabs to a mirror of unkernel's npm package for the
+  # kernel only when its own copy is the package's file (docs/design.md,
+  # The kernel comes from a mirror). A bundle whose kernel is any other
+  # would have the machine serve 5 MB to every tab that joins, so it
+  # does not build.
+  mkdir npm
+  tar -xzf ${tabcShare.unkernel.tarball} -C npm
+  if ! cmp $out/share/unkernel/unkernel.wasm npm/package/dist/unkernel.wasm; then
+    echo "the bundle's kernel is not the file unkernel publishes: no mirror would serve it" >&2
+    exit 1
+  fi
   cp -r ${../deploy} $out/deploy
   cp -r ${../examples} $out/examples
   chmod -R u+w $out

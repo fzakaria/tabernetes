@@ -29,11 +29,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796760561,
-        "narHash": "sha256-mykVcQTaNNaBcW1+N7Wrp2jkKQICXCJ59yyTlsTzX4k=",
+        "lastModified": 1796835308,
+        "narHash": "sha256-SsusRFu+VauKnGt8lb9XQk9LPLY0j5qnFnQwBEAdNVo=",
         "owner": "fzakaria",
         "repo": "tabc",
-        "rev": "947a3d2de3f1279de2e71e018e673852a03171d5",
+        "rev": "81a1835de9f5d58e736663572b154ddc107d25ba",
         "type": "github"
       },
       "original": {

@@ -37,10 +37,16 @@
 
         # the agent, tabc and the deployment's files, as the directory
         # the cluster's machine gets
+        #
+        # tabc is its build on the kernel unkernel publishes, not its
+        # usual one, whose kernel carries a patch: tabs are sent to a
+        # mirror of unkernel's npm package for the kernel, and a mirror
+        # has only the published file. That build cannot park a
+        # container that has no terminal, and nothing here parks one.
         bundle = import ./nix/bundle.nix {
           inherit pkgs tabernetes;
-          tabcRelease = tabc.packages.${system}.release;
-          tabcShare = tabc.packages.${system}.share;
+          tabcRelease = tabc.packages.${system}.release-published;
+          tabcShare = tabc.packages.${system}.share-published;
         };
       };
 

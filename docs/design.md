@@ -324,14 +324,16 @@ once at its start, and sends tabs there only if the bytes are its own
 copy's. The scripts beside the kernel stay with the agent: a worker's
 script has to come from the page's own origin.
 
-The check refuses jsDelivr while tabc's kernel is not the published
-one, and since tabc 1.2.0 it is not: tabc builds the kernel with a
-changed kwbox, for a fix unkernel has not released
-([pithings/unkernel#102](https://github.com/pithings/unkernel/issues/102)).
-The agent logs the refusal at its start and tabs get the kernel from
-the machine, 5.0 MB gzipped on a first join. The mirror takes over
-again, with nothing to change here, once tabc ships the published
-kernel.
+tabc's usual kernel is not the published one. Since 1.2.0 tabc builds
+it with a changed kwbox, for a fix unkernel has not released
+([pithings/unkernel#102](https://github.com/pithings/unkernel/issues/102)),
+and a cluster built on that kernel had the agent refuse jsDelivr and
+serve 5.0 MB gzipped to every tab's first join. The bundle is
+therefore made from tabc's build on the published kernel
+(`release-published` and `share-published` in tabc's flake), and does
+not build when its kernel is any other file (`nix/bundle.nix`). What
+that build gives up is parking a container that has no terminal, which
+the patch is for, and no pod is parked.
 
 ## Seeds
 
